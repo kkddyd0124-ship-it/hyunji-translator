@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>현지만 쓸 수 있는 번역기 🤍</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2d2d2d">
+
+<!-- iOS PWA -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="현지번역기">
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Jua&family=Nanum+Gothic:wght@400;700;800&family=Noto+Serif+SC:wght@400;700&display=swap');
+
+  :root {
+    --bg: #f7f5f2;
+    --white: #ffffff;
+    --accent: #2d2d2d;
+    --accent2: #c9a96e;
+    --soft: #ede8e1;
+    --border: #e0d9d0;
+    --text: #1a1a1a;
+    --subtext: #999;
+    --heart: #e8a0a0;
+    --radius: 18px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.07);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    background: var(--bg);
+    font-family: 'Nanum Gothic', sans-serif;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 48px;
+  }
+
+  /* iOS 홈 화면 추가 배너 */
+  .install-banner {
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    font-family: 'Jua', cursive;
+    font-size: 13px;
+    text-align: center;
+    padding: 10px 16px;
+    line-height: 1.6;
+    letter-spacing: 0.3px;
+    display: none;
+  }
+  .install-banner.show { display: block; }
+  .install-banner .arrow { font-size: 16px; }
+
+  .header {
+    width: 100%;
+    background: var(--white);
+    border-bottom: 1.5px solid var(--border);
+    padding: 20px 24px 16px;
+    text-align: center;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.04);
+  }
+
+  .logo {
+    font-family: 'Jua', cursive;
+    font-size: 22px;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .logo .heart { font-size: 20px; color: var(--heart); animation: heartbeat 1.8s ease infinite; }
+  .sub { font-family: 'Jua', cursive; font-size: 12px; color: var(--subtext); margin-top: 4px; letter-spacing: 0.5px; }
+
+  .container { width: 100%; max-width: 480px; padding: 20px 16px 0; }
+
+  .tabs {
+    display: flex; background: var(--white); border-radius: 14px;
+    padding: 4px; margin-bottom: 18px; gap: 4px; border: 1.5px solid var(--border);
+  }
+
+  .tab {
+    flex: 1; padding: 11px 0; border: none; border-radius: 11px;
+    font-family: 'Jua', cursive; font-size: 15px; cursor: pointer;
+    transition: all 0.25s; background: transparent; color: var(--subtext); letter-spacing: 0.3px;
+  }
+  .tab.active { background: var(--accent); color: var(--white); box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
+
+  .direction-bar {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    margin-bottom: 16px; background: var(--white); border-radius: var(--radius);
+    padding: 14px 20px; box-shadow: var(--shadow); border: 1.5px solid var(--border);
+  }
+
+  .lang-chip {
+    font-family: 'Jua', cursive; font-size: 16px; padding: 8px 20px;
+    border-radius: 20px; background: var(--soft); color: var(--accent);
+    min-width: 90px; text-align: center; letter-spacing: 0.5px;
+  }
+
+  .swap-btn {
+    background: var(--accent); border: none; border-radius: 50%;
+    width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 15px; color: white; transition: all 0.3s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .swap-btn:hover { transform: rotate(180deg); background: var(--accent2); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .camera-buttons { display: flex; gap: 12px; margin-bottom: 14px; }
+
+  .cam-btn {
+    flex: 1; padding: 18px 10px; border: 2px dashed var(--border);
+    border-radius: var(--radius); background: var(--white); cursor: pointer;
+    transition: all 0.2s; display: flex; flex-direction: column; align-items: center;
+    gap: 8px; font-family: 'Jua', cursive; font-size: 14px; color: var(--accent); letter-spacing: 0.3px;
+  }
+  .cam-btn:hover { background: var(--soft); border-color: var(--accent2); border-style: solid; }
+  .cam-btn .icon { font-size: 26px; }
+
+  .preview-wrap {
+    width: 100%; border-radius: var(--radius); overflow: hidden;
+    background: var(--soft); margin-bottom: 14px; display: none;
+    position: relative; border: 1.5px solid var(--border);
+  }
+  .preview-wrap.show { display: block; }
+  .preview-wrap img { width: 100%; max-height: 260px; object-fit: contain; display: block; }
+
+  .remove-img {
+    position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.45);
+    border: none; border-radius: 50%; width: 30px; height: 30px;
+    color: white; font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .translate-btn {
+    width: 100%; padding: 16px; background: var(--accent); border: none;
+    border-radius: var(--radius); color: white; font-family: 'Jua', cursive;
+    font-size: 17px; cursor: pointer; transition: all 0.25s; margin-bottom: 14px;
+    letter-spacing: 1px; box-shadow: 0 4px 16px rgba(0,0,0,0.13);
+  }
+  .translate-btn:hover { background: var(--accent2); transform: translateY(-2px); }
+  .translate-btn:active { transform: translateY(0); }
+  .translate-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  textarea {
+    width: 100%; min-height: 130px; background: var(--white);
+    border: 1.5px solid var(--border); border-radius: var(--radius);
+    padding: 16px; font-family: 'Nanum Gothic', sans-serif; font-size: 16px;
+    line-height: 1.7; resize: none; outline: none; color: var(--text);
+    transition: border-color 0.2s; margin-bottom: 12px;
+  }
+  textarea:focus { border-color: var(--accent2); }
+  textarea::placeholder { color: #ccc; font-family: 'Jua', cursive; font-size: 15px; }
+
+  .loading { display: none; text-align: center; padding: 20px 0; }
+  .loading.show { display: block; }
+  .loading-text { font-family: 'Jua', cursive; color: var(--accent2); font-size: 15px; margin-top: 10px; letter-spacing: 1px; }
+  .dots span {
+    display: inline-block; width: 8px; height: 8px; background: var(--accent2);
+    border-radius: 50%; margin: 0 3px; animation: bounce 1.2s infinite;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  .dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  .result-card {
+    display: none; background: var(--white); border: 1.5px solid var(--border);
+    border-radius: var(--radius); padding: 20px; margin-bottom: 14px;
+    box-shadow: var(--shadow); animation: popIn 0.35s cubic-bezier(.34,1.56,.64,1);
+  }
+  .result-card.show { display: block; }
+
+  .result-label {
+    font-family: 'Jua', cursive; font-size: 12px; color: var(--subtext);
+    letter-spacing: 1px; margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .result-actions { display: flex; gap: 6px; }
+
+  .copy-btn, .tts-btn {
+    background: var(--soft); border: 1.5px solid var(--border); border-radius: 8px;
+    padding: 5px 14px; font-size: 12px; color: var(--accent); cursor: pointer;
+    font-family: 'Jua', cursive; transition: all 0.2s; letter-spacing: 0.5px;
+  }
+  .tts-btn { padding: 5px 10px; font-size: 14px; }
+  .copy-btn:hover, .tts-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+  .tts-btn.playing { background: var(--accent2); color: white; border-color: var(--accent2); }
+
+  .result-text { font-family: 'Noto Serif SC', serif; font-size: 22px; color: var(--text); line-height: 1.7; word-break: break-all; }
+  .result-text.korean { font-family: 'Jua', cursive; font-size: 19px; letter-spacing: 0.3px; }
+
+  .ocr-original {
+    display: none; background: var(--soft); border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 12px; font-size: 13px;
+    color: var(--subtext); line-height: 1.6; border: 1px solid var(--border);
+  }
+  .ocr-original.show { display: block; }
+  .ocr-original strong { display: block; font-size: 11px; color: #bbb; margin-bottom: 4px; font-family: 'Jua', cursive; letter-spacing: 1px; }
+
+  .history-section { margin-top: 8px; }
+  .history-header {
+    font-family: 'Jua', cursive; font-size: 13px; color: var(--subtext);
+    margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .clear-btn { background: none; border: none; color: #ccc; font-size: 12px; cursor: pointer; font-family: 'Jua', cursive; transition: color 0.2s; }
+  .clear-btn:hover { color: var(--accent); }
+
+  .history-item {
+    background: var(--white); border: 1.5px solid var(--border); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s;
+  }
+  .history-item:hover { border-color: var(--accent2); box-shadow: var(--shadow); }
+  .hi-orig { font-size: 12px; color: var(--subtext); margin-bottom: 4px; font-family: 'Jua', cursive; }
+  .hi-trans { font-size: 16px; color: var(--text); font-family: 'Noto Serif SC', serif; }
+  .hi-trans.korean { font-family: 'Jua', cursive; font-size: 15px; }
+
+  .empty-state { text-align: center; color: #ccc; font-family: 'Jua', cursive; font-size: 15px; padding: 20px 0; }
+
+  input[type=file] { display: none; }
+
+  @keyframes heartbeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+  @keyframes bounce { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+</style>
+</head>
+<body>
+
+<!-- iOS 홈 화면 추가 안내 -->
+<div class="install-banner" id="installBanner">
+  📲 Safari에서 <span class="arrow">⬆️</span> 공유 버튼 → <strong>홈 화면에 추가</strong>를 눌러 앱처럼 사용하세요!
+</div>
+
+<div class="header">
+  <div class="logo">
+    현지만 쓸 수 있는 번역기
+    <span class="heart">🤍</span>
+  </div>
+  <div class="sub">사진 찍으면 바로 번역!</div>
+</div>
+
+<div class="container">
+
+  <div class="direction-bar">
+    <div class="lang-chip" id="fromChip">中文</div>
+    <button class="swap-btn" onclick="swapLang()">⇄</button>
+    <div class="lang-chip" id="toChip">한국어</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('camera')">📷 사진 번역</button>
+    <button class="tab" onclick="switchTab('text')">✏️ 텍스트 번역</button>
+  </div>
+
+  <!-- 카메라 패널 -->
+  <div class="panel active" id="panel-camera">
+    <div class="camera-buttons">
+      <button class="cam-btn" onclick="document.getElementById('cameraInput').click()">
+        <span class="icon">📷</span>
+        <span>카메라 촬영</span>
+      </button>
+      <button class="cam-btn" onclick="document.getElementById('galleryInput').click()">
+        <span class="icon">🖼️</span>
+        <span>갤러리 선택</span>
+      </button>
+    </div>
+
+    <div class="preview-wrap" id="previewWrap">
+      <img id="previewImg" src="" alt="미리보기">
+      <button class="remove-img" onclick="removeImage()">✕</button>
+    </div>
+
+    <button class="translate-btn" id="camTransBtn" onclick="translateImage()" disabled>
+      🔍 번역하기
+    </button>
+
+    <div class="loading" id="camLoading">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <div class="loading-text" id="camLoadingText">번역 중이에요 ~</div>
+    </div>
+
+    <div class="ocr-original" id="ocrOriginal">
+      <strong>🔤 인식된 텍스트</strong>
+      <span id="ocrText"></span>
+    </div>
+
+    <div class="result-card" id="camResult">
+      <div class="result-label">
+        <span>✨ 번역 결과</span>
+        <div class="result-actions">
+          <button class="tts-btn" id="ttsCamBtn" onclick="speakText('camResultText','ttsCamBtn')">🔊</button>
+          <button class="copy-btn" onclick="copyResult('camResultText')">복사</button>
+        </div>
+      </div>
+      <div class="result-text" id="camResultText"></div>
+    </div>
+  </div>
+
+  <!-- 텍스트 패널 -->
+  <div class="panel" id="panel-text">
+    <textarea id="textInput" placeholder="번역할 텍스트를 입력해요 ✨"></textarea>
+    <button class="translate-btn" onclick="translateText()">✨ 번역하기</button>
+
+    <div class="loading" id="textLoading">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <div class="loading-text">번역 중이에요 ~</div>
+    </div>
+
+    <div class="result-card" id="textResult">
+      <div class="result-label">
+        <span>✨ 번역 결과</span>
+        <div class="result-actions">
+          <button class="tts-btn" id="ttsTextBtn" onclick="speakText('textResultText','ttsTextBtn')">🔊</button>
+          <button class="copy-btn" onclick="copyResult('textResultText')">복사</button>
+        </div>
+      </div>
+      <div class="result-text" id="textResultText"></div>
+    </div>
+  </div>
+
+  <!-- 히스토리 -->
+  <div class="history-section">
+    <div class="history-header">
+      <span>📜 최근 번역</span>
+      <button class="clear-btn" onclick="clearHistory()">전체 삭제</button>
+    </div>
+    <div id="historyList"><div class="empty-state">아직 번역 기록이 없어요 🤍</div></div>
+  </div>
+</div>
+
+<input type="file" id="cameraInput" accept="image/*" capture="environment" onchange="handleImage(this)">
+<input type="file" id="galleryInput" accept="image/*" onchange="handleImage(this)">
+
+<script>
+// 서비스 워커 등록
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// iOS 아이콘 동적 생성
+(function() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 180; canvas.height = 180;
+  const ctx = canvas.getContext('2d');
+  const r = 36;
+  ctx.fillStyle = '#2d2d2d';
+  ctx.beginPath();
+  ctx.moveTo(r,0); ctx.lineTo(180-r,0); ctx.quadraticCurveTo(180,0,180,r);
+  ctx.lineTo(180,180-r); ctx.quadraticCurveTo(180,180,180-r,180);
+  ctx.lineTo(r,180); ctx.quadraticCurveTo(0,180,0,180-r);
+  ctx.lineTo(0,r); ctx.quadraticCurveTo(0,0,r,0); ctx.closePath(); ctx.fill();
+  ctx.font = '110px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🤍', 90, 97);
+  const link = document.createElement('link');
+  link.rel = 'apple-touch-icon'; link.href = canvas.toDataURL('image/png');
+  document.head.appendChild(link);
+})();
+
+// 홈 화면 추가 배너 (iOS Safari에서만, 이미 설치된 경우 숨김)
+window.addEventListener('DOMContentLoaded', () => {
+  const isStandalone = window.navigator.standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (isIOS && !isStandalone) {
+    document.getElementById('installBanner').classList.add('show');
+  }
+});
+
+// ── 앱 로직 ──────────────────────────────
+let camIsKoToCn = false;
+let textIsKoToCn = true;
+let activeTab = 'camera';
+let history = [];
+let currentImageBase64 = null;
+
+async function googleTranslate(text, from, to) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${from}&tl=${to}&dt=t&q=${encodeURIComponent(text)}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  return data[0].map(item => item[0]).filter(Boolean).join('');
+}
+
+function getDir() { return activeTab === 'camera' ? camIsKoToCn : textIsKoToCn; }
+
+function updateDirectionBar() {
+  const koToCn = getDir();
+  document.getElementById('fromChip').textContent = koToCn ? '한국어' : '中文';
+  document.getElementById('toChip').textContent = koToCn ? '中文' : '한국어';
+}
+
+function swapLang() {
+  if (activeTab === 'camera') {
+    camIsKoToCn = !camIsKoToCn;
+  } else {
+    textIsKoToCn = !textIsKoToCn;
+    document.getElementById('textInput').placeholder = textIsKoToCn ? '번역할 텍스트를 입력해요 ✨' : '请输入要翻译的文字 ✨';
+  }
+  updateDirectionBar();
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0) === (tab === 'camera'));
+  });
+  document.getElementById('panel-camera').classList.toggle('active', tab === 'camera');
+  document.getElementById('panel-text').classList.toggle('active', tab === 'text');
+  updateDirectionBar();
+}
+
+function handleImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const dataUrl = e.target.result;
+    document.getElementById('previewImg').src = dataUrl;
+    document.getElementById('previewWrap').classList.add('show');
+    document.getElementById('camTransBtn').disabled = false;
+    currentImageBase64 = dataUrl.split(',')[1];
+    document.getElementById('camResult').classList.remove('show');
+    document.getElementById('ocrOriginal').classList.remove('show');
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function removeImage() {
+  document.getElementById('previewWrap').classList.remove('show');
+  document.getElementById('camTransBtn').disabled = true;
+  document.getElementById('camResult').classList.remove('show');
+  document.getElementById('ocrOriginal').classList.remove('show');
+  currentImageBase64 = null;
+}
+
+async function translateImage() {
+  if (!currentImageBase64) return;
+  const btn = document.getElementById('camTransBtn');
+  const loadingText = document.getElementById('camLoadingText');
+  btn.disabled = true;
+  document.getElementById('camLoading').classList.add('show');
+  document.getElementById('camResult').classList.remove('show');
+  document.getElementById('ocrOriginal').classList.remove('show');
+
+  try {
+    const ocrLang = camIsKoToCn ? 'kor' : 'chi_sim';
+    loadingText.textContent = '글자 인식 중이에요 ~';
+
+    const { data: { text: recognized } } = await Tesseract.recognize(
+      'data:image/jpeg;base64,' + currentImageBase64,
+      ocrLang,
+      { logger: m => {
+        if (m.status === 'recognizing text')
+          loadingText.textContent = `인식 중... ${Math.round(m.progress * 100)}%`;
+      }}
+    );
+
+    const cleanText = recognized.trim();
+    if (!cleanText) throw new Error('텍스트 없음');
+
+    document.getElementById('ocrText').textContent = cleanText;
+    document.getElementById('ocrOriginal').classList.add('show');
+
+    loadingText.textContent = '번역 중이에요 ~';
+    const from = camIsKoToCn ? 'ko' : 'zh-CN';
+    const to   = camIsKoToCn ? 'zh-CN' : 'ko';
+    const translated = await googleTranslate(cleanText, from, to);
+
+    document.getElementById('camResultText').textContent = translated;
+    document.getElementById('camResultText').className = camIsKoToCn ? 'result-text' : 'result-text korean';
+    document.getElementById('camResult').classList.add('show');
+    addHistory(cleanText, translated, camIsKoToCn);
+  } catch(e) {
+    document.getElementById('camResultText').textContent = '인식하지 못했어요 😢 다시 시도해줘요!';
+    document.getElementById('camResultText').className = 'result-text korean';
+    document.getElementById('camResult').classList.add('show');
+  }
+
+  loadingText.textContent = '번역 중이에요 ~';
+  document.getElementById('camLoading').classList.remove('show');
+  btn.disabled = false;
+}
+
+async function translateText() {
+  const text = document.getElementById('textInput').value.trim();
+  if (!text) return;
+
+  document.getElementById('textLoading').classList.add('show');
+  document.getElementById('textResult').classList.remove('show');
+
+  try {
+    const from = textIsKoToCn ? 'ko' : 'zh-CN';
+    const to   = textIsKoToCn ? 'zh-CN' : 'ko';
+    const result = await googleTranslate(text, from, to);
+
+    document.getElementById('textResultText').textContent = result;
+    document.getElementById('textResultText').className = textIsKoToCn ? 'result-text' : 'result-text korean';
+    document.getElementById('textResult').classList.add('show');
+    addHistory(text, result, textIsKoToCn);
+  } catch(e) {
+    document.getElementById('textResultText').textContent = '번역 중 오류가 났어요 😢';
+    document.getElementById('textResultText').className = 'result-text korean';
+    document.getElementById('textResult').classList.add('show');
+  }
+
+  document.getElementById('textLoading').classList.remove('show');
+}
+
+function addHistory(orig, trans, koToCn) {
+  history.unshift({ orig, trans, koToCn });
+  if (history.length > 10) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!history.length) { el.innerHTML = '<div class="empty-state">아직 번역 기록이 없어요 🤍</div>'; return; }
+  el.innerHTML = history.map((h, i) => `
+    <div class="history-item" onclick="loadHistory(${i})">
+      <div class="hi-orig">${esc(h.orig.slice(0,40))}${h.orig.length>40?'...':''}</div>
+      <div class="hi-trans ${h.koToCn?'':'korean'}">${esc(h.trans.slice(0,50))}${h.trans.length>50?'...':''}</div>
+    </div>
+  `).join('');
+}
+
+function loadHistory(i) {
+  const h = history[i];
+  switchTab('text');
+  document.getElementById('textInput').value = h.orig;
+  document.getElementById('textResultText').textContent = h.trans;
+  document.getElementById('textResultText').className = h.koToCn ? 'result-text' : 'result-text korean';
+  document.getElementById('textResult').classList.add('show');
+}
+
+function clearHistory() { history = []; renderHistory(); }
+
+function copyResult(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    document.querySelectorAll('.copy-btn').forEach(b => {
+      if (b.getAttribute('onclick')?.includes(id)) {
+        b.textContent = '✓ 복사됨!';
+        setTimeout(() => b.textContent = '복사', 1500);
+      }
+    });
+  });
+}
+
+function speakText(textId, btnId) {
+  const text = document.getElementById(textId).textContent;
+  if (!text) return;
+  const btn = document.getElementById(btnId);
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    document.querySelectorAll('.tts-btn').forEach(b => b.classList.remove('playing'));
+    return;
+  }
+  const isCamResult = textId === 'camResultText';
+  const koToCn = isCamResult ? camIsKoToCn : textIsKoToCn;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = koToCn ? 'zh-CN' : 'ko-KR';
+  utterance.rate = 0.85;
+  btn.classList.add('playing');
+  utterance.onend = () => btn.classList.remove('playing');
+  utterance.onerror = () => btn.classList.remove('playing');
+  window.speechSynthesis.speak(utterance);
+}
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.getElementById('textInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) translateText();
+});
+</script>
+</body>
+</html>

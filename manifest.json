@@ -1,0 +1,18 @@
+{
+  "name": "현지만 쓸 수 있는 번역기",
+  "short_name": "현지번역기",
+  "description": "한국어 ↔ 중국어 번역기",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f5f2",
+  "theme_color": "#2d2d2d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
